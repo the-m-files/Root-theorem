@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Document Streamer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .control-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #1557b0;
+        }
+        button:disabled {
+            background-color: #ccc;
+        }
+        /* Looks like a clean Google Doc */
+        .document-page {
+            background: white;
+            width: 100%;
+            max-width: 800px;
+            min-height: 600px;
+            padding: 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-radius: 2px;
+            box-sizing: border-box;
+            font-family: 'Georgia', serif;
+            font-size: 16px;
+            line-height: 1.6;
+            color: #222;
+            white-space: pre-wrap; /* Preserves line breaks */
+        }
+        .status {
+            margin-top: 10px;
+            font-style: italic;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="control-panel">
+        <div class="input-group">
+            <label for="apiKey">Gemini API Key:</label>
+            <input type="password" id="apiKey" placeholder="Paste your API key here">
+        </div>
+        <div class="input-group">
+            <label for="topic">Essay Topic:</label>
+            <input type="text" id="topic" placeholder="e.g., The evolution of renewable energy tech">
+        </div>
+        <button id="generateBtn" onclick="startResearch()">Research & Type Essay</button>
+        <div id="status" class="status"></div>
+    </div>
+
+    <div id="documentEditor" class="document-page">Your essay will be typed here live...</div>
+
+    <script>
+        async function startResearch() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const topic = document.getElementById('topic').value.trim();
+            const statusDiv = document.getElementById('status');
+            const docEditor = document.getElementById('documentEditor');
+            const btn = document.getElementById('generateBtn');
+
+            if (!apiKey || !topic) {
+                alert('Please enter both your API key and a topic.');
+                return;
+            }
+
+            // UI Reset
+            btn.disabled = true;
+            docEditor.innerHTML = "";
+            statusDiv.innerText = "Scraping the web and researching via Gemini...";
+
+            try {
+                // Endpoint for Google Gemini API
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+                
+                // Payload requesting web grounding/scraping
+                const payload = {
+                    contents: [{
+                        parts: [{ text: `Write a comprehensive, structured essay about: ${topic}. Focus on accuracy. Use paragraphs. Do not use markdown asterisk formatting.` }]
+                    }],
+                    tools: [{ googleSearch: {} }] // Triggers live web search grounding
+                };
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                const essayText = data.candidates[0].content.parts[0].text;
+                statusDiv.innerText = "Research complete! Typing document...";
+
+                // Live Typing Simulation
+                let index = 0;
+                function typeCharacter() {
+                    if (index < essayText.length) {
+                        docEditor.innerHTML += essayText.charAt(index);
+                        index++;
+                        // Auto-scrolls if the document gets long
+                        window.scrollTo(0, document.body.scrollHeight);
+                        setTimeout(typeCharacter, 15); // Speed adjustment (ms per character)
+                    } else {
+                        statusDiv.innerText = "Document Generation Complete!";
+                        btn.disabled = false;
+                    }
+                }
+                
+                typeCharacter();
+
+            } catch (error) {
+                statusDiv.innerText = "An error occurred.";
+                docEditor.innerHTML = `<span style="color:red;">Error: ${error.message}</span>`;
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
